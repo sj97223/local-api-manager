@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Gateway Playground Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Monaco Editor Loader -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.36.1/min/vs/loader.min.js"></script>
+    <style>
+        .editor-container { height: 100%; min-height: 400px; border: 1px solid #374151; }
+        .status-dot { height: 10px; width: 10px; border-radius: 50%; display: inline-block; }
+        .status-green { background-color: #10B981; }
+        .status-yellow { background-color: #F59E0B; }
+        .status-red { background-color: #EF4444; }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 font-sans h-screen flex flex-col overflow-hidden">
+
+    <!-- Header -->
+    <header class="bg-gray-800 border-b border-gray-700 p-4 flex justify-between items-center shadow-md z-10">
+        <div class="flex items-center gap-4">
+            <h1 class="text-xl font-bold text-blue-400">⚡ Playground Pro</h1>
+            <div class="flex items-center gap-2 bg-gray-900 px-3 py-1 rounded-full border border-gray-700 text-xs">
+                <span id="serviceStatus" class="status-dot status-green"></span>
+                <span id="statusText" class="text-gray-400">System Online</span>
+            </div>
+        </div>
+        <div class="flex items-center gap-4">
+            <button onclick="saveToCloud()" class="text-gray-400 hover:text-white transition-colors" title="Sync to Cloud">☁️ Sync</button>
+            <button onclick="shareCode()" class="text-gray-400 hover:text-white transition-colors" title="Share Snippet">🔗 Share</button>
+            <div class="h-6 w-px bg-gray-700"></div>
+            <span id="userDisplay" class="text-sm text-gray-300">Guest</span>
+            <button onclick="goDashboard()" class="text-xs bg-gray-700 hover:bg-gray-600 text-white px-2 py-1 rounded transition-colors">Back</button>
+            <button onclick="logout()" class="text-xs bg-red-900 hover:bg-red-800 text-red-200 px-2 py-1 rounded transition-colors">Logout</button>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <div class="flex-1 flex overflow-hidden">
+        
+        <!-- Sidebar: History -->
+        <aside class="w-64 bg-gray-800 border-r border-gray-700 flex flex-col hidden md:flex">
+            <div class="p-4 border-b border-gray-700 flex justify-between items-center">
+                <h2 class="font-semibold text-gray-300">History</h2>
+                <button onclick="clearHistory()" class="text-xs text-red-400 hover:text-red-300">Clear</button>
+            </div>
+            <div id="historyList" class="flex-1 overflow-y-auto p-2 space-y-2">
+                <!-- History Items -->
+            </div>
+        </aside>
+
+        <!-- Editor Area -->
+        <main class="flex-1 flex flex-col md:flex-row min-w-0">
+            
+            <!-- Input Pane -->
+            <div class="flex-1 flex flex-col border-r border-gray-700 min-w-0">
+                <div class="bg-gray-800 p-2 flex justify-between items-center border-b border-gray-700">
+                    <div class="flex gap-2">
+                        <select id="methodSelect" class="bg-gray-900 border border-gray-600 rounded px-2 py-1 text-sm text-blue-400 font-mono">
+                            <option value="POST">POST</option>
+                            <option value="GET">GET</option>
+                        </select>
+                        <input id="urlInput" type="text" value="/v1/chat/completions" class="bg-gray-900 border border-gray-600 rounded px-2 py-1 text-sm w-64 text-gray-300 font-mono">
+                    </div>
+                    <button onclick="executeRequest()" id="btnRun" class="bg-green-600 hover:bg-green-500 text-white px-4 py-1 rounded text-sm font-bold flex items-center gap-2 transition-colors">
+                        <span>▶ Run</span>
+                    </button>
+                </div>
+                <div id="requestEditor" class="editor-container relative"></div>
+            </div>
+
+            <!-- Output Pane -->
+            <div class="flex-1 flex flex-col min-w-0 bg-gray-900">
+                <div class="bg-gray-800 p-2 flex justify-between items-center border-b border-gray-700">
+                    <span class="text-sm font-semibold text-gray-300">Response</span>
+                    <div class="flex gap-3 text-xs text-gray-500 font-mono">
+                        <span id="metaTime">Time: --ms</span>
+                        <span id="metaStatus">Status: --</span>
+                    </div>
+                </div>
+                <div id="responseEditor" class="editor-container relative"></div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast" class="fixed bottom-4 right-4 bg-gray-800 text-white px-6 py-3 rounded-lg shadow-lg transform translate-y-20 opacity-0 transition-all duration-300 z-50 border border-gray-700">
+        <span id="toastMsg"></span>
+    </div>
+
+    <script>
+        // --- Auth Check ---
+        const token = localStorage.getItem('access_token');
+        if (!token) {
+            window.location.href = '/login.html?redirect=/playground';
+        } else {
+            // Decode simple JWT payload for display
+            try {
+                const payload = JSON.parse(atob(token.split('.')[1]));
+                document.getElementById('userDisplay').textContent = payload.sub || 'User';
+            } catch(e) {
+                console.error("Invalid token");
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('access_token');
+            window.location.href = '/login.html';
+        }
+
+        function goDashboard() {
+            window.location.href = '/';
+        }
+
+        // --- Monaco Editor Setup ---
+        let reqEditor, resEditor;
+
+        require.config({ paths: { 'vs': 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.36.1/min/vs' }});
+        require(['vs/editor/editor.main'], function() {
+            
+            // Request Editor
+            reqEditor = monaco.editor.create(document.getElementById('requestEditor'), {
+                value: JSON.stringify({
+                    model: "gpt-4-turbo",
+                    messages: [
+                        { role: "system", content: "You are a helpful assistant." },
+                        { role: "user", content: "Hello!" }
+                    ],
+                    stream: false
+                }, null, 2),
+                language: 'json',
+                theme: 'vs-dark',
+                minimap: { enabled: false },
+                automaticLayout: true,
+                fontSize: 14,
+                scrollBeyondLastLine: false
+            });
+
+            // Response Editor
+            resEditor = monaco.editor.create(document.getElementById('responseEditor'), {
+                value: '// Response will appear here...',
+                language: 'json',
+                theme: 'vs-dark',
+                readOnly: true,
+                minimap: { enabled: false },
+                automaticLayout: true,
+                fontSize: 14,
+                scrollBeyondLastLine: false
+            });
+        });
+
+        // --- Execution Logic ---
+        async function executeRequest() {
+            const btn = document.getElementById('btnRun');
+            const method = document.getElementById('methodSelect').value;
+            const url = document.getElementById('urlInput').value;
+            let bodyStr = reqEditor.getValue();
+
+            btn.disabled = true;
+            btn.innerHTML = '⏳ ...';
+            
+            const startTime = performance.now();
+            
+            try {
+                // Validate JSON
+                let body = null;
+                if (method === 'POST' || method === 'PUT') {
+                    try {
+                        body = JSON.parse(bodyStr);
+                    } catch (e) {
+                        throw new Error("Invalid JSON in request body");
+                    }
+                }
+
+                // Identify if user is using a "sk-local" key in headers
+                // Since this is the playground, we can auto-inject the first available key if needed
+                // OR we can rely on the Playground user being an "Admin" who uses the Cookie/JWT.
+                // However, the /v1/chat/completions endpoint requires a Bearer token (sk-local-...).
+                // We should fetch a valid key for the user to use, OR allow them to set it.
+                // For "Pro" experience, let's fetch a key automatically.
+                
+                let apiKey = localStorage.getItem('playground_api_key');
+                if (!apiKey) {
+                    const keysRes = await fetch('/api/keys', {
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    });
+                    if (keysRes.ok) {
+                        const keys = await keysRes.json();
+                        if (keys.length > 0) apiKey = keys[0].key_string;
+                    }
+                }
+                
+                if (!apiKey) throw new Error("No API Key found. Please generate one in the dashboard first.");
+
+                const res = await fetch(url, {
+                    method: method,
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${apiKey}`
+                    },
+                    body: body ? JSON.stringify(body) : null
+                });
+
+                const endTime = performance.now();
+                const duration = (endTime - startTime).toFixed(0);
+                
+                document.getElementById('metaTime').textContent = `Time: ${duration}ms`;
+                document.getElementById('metaStatus').textContent = `Status: ${res.status}`;
+                document.getElementById('metaStatus').className = res.ok ? 'text-green-400' : 'text-red-400';
+
+                const data = await res.json();
+                resEditor.setValue(JSON.stringify(data, null, 2));
+                
+                // Save to History
+                saveHistory(url, method, duration, res.status);
+
+            } catch (e) {
+                resEditor.setValue(`// Error:\n${e.message}`);
+                document.getElementById('metaStatus').textContent = "Error";
+                document.getElementById('metaStatus').className = "text-red-500";
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '▶ Run';
+            }
+        }
+
+        // --- IndexedDB / History ---
+        const dbRequest = indexedDB.open("PlaygroundDB", 1);
+        let db;
+
+        dbRequest.onupgradeneeded = function(event) {
+            const db = event.target.result;
+            db.createObjectStore("history", { keyPath: "id", autoIncrement: true });
+        };
+
+        dbRequest.onsuccess = function(event) {
+            db = event.target.result;
+            loadHistory();
+        };
+
+        function saveHistory(url, method, time, status) {
+            if (!db) return;
+            const transaction = db.transaction(["history"], "readwrite");
+            const store = transaction.objectStore("history");
+            store.add({
+                url: url,
+                method: method,
+                time: time,
+                status: status,
+                timestamp: new Date().toLocaleTimeString()
+            });
+            loadHistory();
+        }
+
+        function loadHistory() {
+            if (!db) return;
+            const transaction = db.transaction(["history"], "readonly");
+            const store = transaction.objectStore("history");
+            const request = store.getAll();
+            
+            request.onsuccess = function() {
+                const list = document.getElementById('historyList');
+                list.innerHTML = '';
+                // Show last 10 reversed
+                const items = request.result.reverse().slice(0, 10);
+                
+                items.forEach(item => {
+                    const div = document.createElement('div');
+                    div.className = "bg-gray-900 p-2 rounded border border-gray-700 text-xs cursor-pointer hover:bg-gray-700 transition-colors";
+                    div.innerHTML = `
+                        <div class="flex justify-between font-bold">
+                            <span class="${item.method === 'GET' ? 'text-blue-400' : 'text-green-400'}">${item.method}</span>
+                            <span class="${item.status >= 400 ? 'text-red-400' : 'text-gray-400'}">${item.status}</span>
+                        </div>
+                        <div class="truncate text-gray-500 mt-1">${item.url}</div>
+                        <div class="text-gray-600 mt-1 flex justify-between">
+                            <span>${item.time}ms</span>
+                            <span>${item.timestamp}</span>
+                        </div>
+                    `;
+                    // On click (restore) logic could be added here
+                    list.appendChild(div);
+                });
+            };
+        }
+
+        function clearHistory() {
+            if (!db) return;
+            const transaction = db.transaction(["history"], "readwrite");
+            transaction.objectStore("history").clear();
+            loadHistory();
+        }
+
+        // --- Heartbeat ---
+        async function checkHealth() {
+            const dot = document.getElementById('serviceStatus');
+            const text = document.getElementById('statusText');
+            
+            try {
+                // We'll create a simple /health endpoint
+                const res = await fetch('/health');
+                if (res.ok) {
+                    dot.className = "status-dot status-green";
+                    text.textContent = "System Online";
+                } else {
+                    dot.className = "status-dot status-yellow";
+                    text.textContent = "Degraded";
+                }
+            } catch (e) {
+                dot.className = "status-dot status-red";
+                text.textContent = "Offline";
+            }
+        }
+        
+        // Poll every 30s
+        setInterval(checkHealth, 30000);
+        checkHealth(); // Initial check
+
+        // --- UI Utils ---
+        function saveToCloud() {
+            showToast("Cloud Sync: Saved to remote (Simulated)");
+        }
+        
+        function shareCode() {
+            showToast("Link copied to clipboard (Simulated)");
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            document.getElementById('toastMsg').textContent = msg;
+            t.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => t.classList.add('translate-y-20', 'opacity-0'), 3000);
+        }
+    </script>
+</body>
+</html>

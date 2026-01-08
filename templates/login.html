@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Local AI Gateway</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 text-gray-100 font-sans min-h-screen flex items-center justify-center">
+
+    <div class="bg-gray-800 p-8 rounded-lg shadow-2xl w-full max-w-md border border-gray-700">
+        <h2 class="text-3xl font-bold mb-6 text-center text-blue-400">Welcome Back</h2>
+        
+        <!-- Tabs -->
+        <div class="flex border-b border-gray-700 mb-6">
+            <button id="tabLogin" class="flex-1 pb-2 text-center text-blue-400 border-b-2 border-blue-400 font-medium transition-colors">Login</button>
+            <button id="tabRegister" class="flex-1 pb-2 text-center text-gray-400 hover:text-gray-200 font-medium transition-colors">Register</button>
+        </div>
+
+        <!-- Login Form -->
+        <form id="loginForm" class="space-y-6">
+            <div>
+                <label class="block text-sm font-medium text-gray-300">Username</label>
+                <input type="text" id="loginUser" required 
+                    class="mt-1 block w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-300">Password</label>
+                <input type="password" id="loginPass" required 
+                    class="mt-1 block w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <button type="submit" 
+                class="w-full py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-md font-medium transition-colors">
+                Sign In
+            </button>
+        </form>
+
+        <!-- Register Form -->
+        <form id="registerForm" class="space-y-6 hidden">
+            <div>
+                <label class="block text-sm font-medium text-gray-300">New Username</label>
+                <input type="text" id="regUser" required 
+                    class="mt-1 block w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-300">New Password</label>
+                <input type="password" id="regPass" required 
+                    class="mt-1 block w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <button type="submit" 
+                class="w-full py-2 px-4 bg-green-600 hover:bg-green-700 text-white rounded-md font-medium transition-colors">
+                Create Account
+            </button>
+        </form>
+
+        <p id="authMessage" class="mt-4 text-center text-sm text-red-400 hidden"></p>
+    </div>
+
+    <script>
+        const tabLogin = document.getElementById('tabLogin');
+        const tabRegister = document.getElementById('tabRegister');
+        const loginForm = document.getElementById('loginForm');
+        const registerForm = document.getElementById('registerForm');
+        const authMessage = document.getElementById('authMessage');
+
+        // Tab Switching
+        tabLogin.addEventListener('click', () => {
+            loginForm.classList.remove('hidden');
+            registerForm.classList.add('hidden');
+            tabLogin.className = "flex-1 pb-2 text-center text-blue-400 border-b-2 border-blue-400 font-medium transition-colors";
+            tabRegister.className = "flex-1 pb-2 text-center text-gray-400 hover:text-gray-200 font-medium transition-colors";
+            authMessage.classList.add('hidden');
+        });
+
+        tabRegister.addEventListener('click', () => {
+            registerForm.classList.remove('hidden');
+            loginForm.classList.add('hidden');
+            tabRegister.className = "flex-1 pb-2 text-center text-green-400 border-b-2 border-green-400 font-medium transition-colors";
+            tabLogin.className = "flex-1 pb-2 text-center text-gray-400 hover:text-gray-200 font-medium transition-colors";
+            authMessage.classList.add('hidden');
+        });
+
+        // Login Logic
+        loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = document.getElementById('loginUser').value;
+            const password = document.getElementById('loginPass').value;
+
+            // Use URLSearchParams for OAuth2 PasswordRequestForm compatibility
+            const formData = new URLSearchParams();
+            formData.append('username', username);
+            formData.append('password', password);
+
+            try {
+                const res = await fetch('/auth/token', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: formData
+                });
+
+                const data = await res.json();
+                
+                if (res.ok) {
+                    localStorage.setItem('access_token', data.access_token);
+                    window.location.href = '/';
+                } else {
+                    showMessage(data.detail || "Login failed", true);
+                }
+            } catch (err) {
+                showMessage("Network error", true);
+            }
+        });
+
+        // Register Logic
+        registerForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = document.getElementById('regUser').value;
+            const password = document.getElementById('regPass').value;
+
+            try {
+                const res = await fetch('/auth/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+
+                const data = await res.json();
+                
+                if (res.ok) {
+                    showMessage("Account created! Please login.", false);
+                    setTimeout(() => tabLogin.click(), 1500);
+                } else {
+                    showMessage(data.detail || "Registration failed", true);
+                }
+            } catch (err) {
+                showMessage("Network error", true);
+            }
+        });
+
+        function showMessage(msg, isError) {
+            authMessage.textContent = msg;
+            authMessage.className = `mt-4 text-center text-sm ${isError ? 'text-red-400' : 'text-green-400'} block`;
+        }
+    </script>
+</body>
+</html>

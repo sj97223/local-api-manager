@@ -1,0 +1,7 @@
+__pycache__/
+*.log
+.env
+local_ai_gateway.db
+.trae/
+node_modules/
+dist/

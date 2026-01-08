@@ -1,0 +1,28 @@
+version: '3.8'
+
+services:
+  ai-gateway:
+    build: .
+    container_name: local-ai-gateway
+    restart: unless-stopped
+    ports:
+      - "3050:8000"  # Map Host 3050 -> Container 8000
+    environment:
+      - MASTER_PASSWORD=your_secure_password_here
+      - HOST=0.0.0.0
+      - PORT=8000
+      - TZ=Asia/Shanghai
+      - SECRET_KEY=change_me_in_production
+    volumes:
+      - ./local_ai_gateway.db:/app/local_ai_gateway.db  # Persist database
+    networks:
+      - gateway-net
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+networks:
+  gateway-net:
+    driver: bridge

@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure Chat Playground</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #1f2937; }
+        ::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #6b7280; }
+        .typing-dot {
+            animation: typing 1.4s infinite ease-in-out both;
+        }
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes typing {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 font-sans h-screen flex overflow-hidden">
+
+    <!-- Sidebar: History -->
+    <aside class="w-72 bg-gray-800 border-r border-gray-700 flex flex-col transition-all duration-300 transform -translate-x-full md:translate-x-0 absolute md:relative z-20 h-full" id="sidebar">
+        <div class="p-4 border-b border-gray-700 flex justify-between items-center">
+            <h2 class="font-bold text-lg text-white">History</h2>
+            <button onclick="toggleSidebar()" class="md:hidden text-gray-400 hover:text-white">✕</button>
+        </div>
+        
+        <div class="p-4">
+            <button onclick="createNewChat()" class="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-medium shadow-md flex items-center justify-center gap-2 transition-colors">
+                <span>+</span> New Chat
+            </button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto px-2 space-y-2" id="historyList">
+            <!-- Chat items injected here -->
+            <div class="text-center text-gray-500 text-sm mt-4">Loading history...</div>
+        </div>
+
+        <div class="p-4 border-t border-gray-700 bg-gray-850">
+            <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-full bg-blue-900 flex items-center justify-center text-xs font-bold">U</div>
+                <div class="flex-1 min-w-0">
+                    <p class="text-sm font-medium text-white truncate" id="usernameDisplay">User</p>
+                    <p class="text-xs text-green-400">● Online</p>
+                </div>
+                <button onclick="logout()" class="text-gray-400 hover:text-red-400" title="Logout">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+                </button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Chat Area -->
+    <main class="flex-1 flex flex-col min-w-0 relative bg-gray-900">
+        
+        <!-- Header -->
+        <header class="h-16 bg-gray-800 border-b border-gray-700 flex items-center justify-between px-4 shadow-sm z-10">
+            <div class="flex items-center gap-3">
+                <button onclick="toggleSidebar()" class="md:hidden text-gray-400 hover:text-white">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                </button>
+                <div>
+                    <h1 class="font-bold text-white truncate max-w-[150px] sm:max-w-md" id="chatTitle">New Chat</h1>
+                    <p class="text-xs text-gray-400 hidden sm:block">Contextual Session</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-4">
+                <button onclick="goDashboard()" class="hidden sm:block px-3 py-1 bg-gray-700 hover:bg-gray-600 text-white rounded text-xs transition-colors">
+                    返回主界面
+                </button>
+                <!-- Turns Counter -->
+                <div class="hidden sm:flex items-center gap-2 bg-gray-900 px-3 py-1.5 rounded-full border border-gray-700">
+                    <span class="text-xs text-gray-400">Turns Left:</span>
+                    <span id="turnsCount" class="text-sm font-bold text-green-400">10/10</span>
+                </div>
+
+                <!-- Model Selector -->
+                <select id="modelSelect" class="bg-gray-700 border border-gray-600 text-white text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-32 sm:w-48 p-2">
+                    <option value="" disabled selected>Select Model</option>
+                </select>
+            </div>
+        </header>
+
+        <!-- Messages Area -->
+        <div id="chatContainer" class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 scroll-smooth">
+            <div class="flex flex-col items-center justify-center h-full text-gray-500 space-y-4" id="emptyState">
+                <div class="text-4xl">👋</div>
+                <p>Select a model and start chatting!</p>
+                <div class="flex gap-2 text-xs">
+                    <span class="px-2 py-1 bg-gray-800 rounded border border-gray-700">Secure</span>
+                    <span class="px-2 py-1 bg-gray-800 rounded border border-gray-700">Persisted</span>
+                    <span class="px-2 py-1 bg-gray-800 rounded border border-gray-700">10-Turn Limit</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Input Area -->
+        <div class="p-4 bg-gray-800 border-t border-gray-700">
+            <form id="chatForm" class="relative max-w-4xl mx-auto">
+                <div class="relative">
+                    <input type="text" id="messageInput" autocomplete="off" 
+                        class="w-full bg-gray-900 border border-gray-600 text-white text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block pl-4 pr-12 py-3 shadow-inner" 
+                        placeholder="Type a message...">
+                    <button type="submit" id="sendBtn" 
+                        class="absolute inset-y-0 right-0 flex items-center pr-3 text-blue-500 hover:text-blue-400 disabled:opacity-50 disabled:cursor-not-allowed">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path></svg>
+                    </button>
+                </div>
+                <p class="text-[10px] text-gray-500 mt-2 text-center">AI generated content may be inaccurate.</p>
+            </form>
+        </div>
+
+    </main>
+
+    <!-- Overlay for Mobile Sidebar -->
+    <div id="sidebarOverlay" onclick="toggleSidebar()" class="fixed inset-0 bg-black bg-opacity-50 z-10 hidden md:hidden"></div>
+
+    <script>
+        // --- Auth Check ---
+        const token = localStorage.getItem('access_token');
+
+        // --- State ---
+        let currentConversationId = null;
+        let isProcessing = false;
+
+        // --- DOM Elements ---
+        const chatContainer = document.getElementById('chatContainer');
+        const emptyState = document.getElementById('emptyState');
+        const messageInput = document.getElementById('messageInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const modelSelect = document.getElementById('modelSelect');
+        const turnsCount = document.getElementById('turnsCount');
+        const chatTitle = document.getElementById('chatTitle');
+        const historyList = document.getElementById('historyList');
+
+        // --- Init ---
+        document.addEventListener('DOMContentLoaded', async () => {
+            if (token) {
+                await loadUser();
+                await loadModels();
+                await loadHistory();
+            } else {
+                messageInput.disabled = true;
+                sendBtn.disabled = true;
+                modelSelect.disabled = true;
+                emptyState.classList.remove('hidden');
+                chatContainer.appendChild(emptyState);
+                messageInput.placeholder = "请先登录后使用聊天";
+            }
+            
+            // Auto-create new chat if history is empty? Or just show empty state.
+            // Let's create a new chat context locally (id=null)
+        });
+
+        // --- API Helpers ---
+        async function fetchAuth(url, options = {}) {
+            const headers = options.headers || {};
+            headers['Authorization'] = `Bearer ${token}`;
+            options.headers = headers;
+            
+            const res = await fetch(url, options);
+            if (res.status === 401) {
+                localStorage.removeItem('access_token');
+                window.location.href = '/login.html';
+            }
+            return res;
+        }
+
+        async function loadUser() {
+            try {
+                const res = await fetchAuth('/api/me');
+                const data = await res.json();
+                if (data && data.username) {
+                    const el = document.getElementById('usernameDisplay');
+                    if (el) el.textContent = data.username;
+                }
+            } catch (e) {}
+        }
+
+        function goDashboard() {
+            window.location.href = '/';
+        }
+
+        window.addEventListener('storage', (e) => {
+            if (e.key === 'access_token') {
+                const newToken = localStorage.getItem('access_token');
+                if (newToken) {
+                    token = newToken;
+                    loadUser();
+                }
+            }
+        });
+
+        async function loadModels() {
+            try {
+                const res = await fetchAuth('/api/providers');
+                const providers = await res.json();
+                
+                modelSelect.innerHTML = '<option value="" disabled selected>Select Model</option>';
+                providers.forEach(p => {
+                    const opt = document.createElement('option');
+                    opt.value = p.alias_name;
+                    opt.text = p.alias_name;
+                    modelSelect.appendChild(opt);
+                });
+
+                // Select first if available
+                if (providers.length > 0) {
+                    modelSelect.value = providers[0].alias_name;
+                }
+            } catch (e) {
+                console.error("Failed to load models", e);
+            }
+        }
+
+        async function loadHistory() {
+            try {
+                const res = await fetchAuth('/api/conversations');
+                const chats = await res.json();
+                
+                historyList.innerHTML = '';
+                
+                if (chats.length === 0) {
+                    historyList.innerHTML = '<div class="text-center text-gray-500 text-sm mt-4">No history yet.</div>';
+                    return;
+                }
+
+                chats.forEach(chat => {
+                    const div = document.createElement('div');
+                    const date = new Date(chat.updated_at).toLocaleDateString();
+                    div.className = "p-3 rounded hover:bg-gray-700 cursor-pointer transition-colors border border-transparent hover:border-gray-600 group";
+                    div.innerHTML = `
+                        <div class="text-sm font-medium text-gray-200 truncate">${chat.title}</div>
+                        <div class="text-xs text-gray-500 mt-1">${date}</div>
+                    `;
+                    div.onclick = () => loadConversation(chat.id, chat.title);
+                    historyList.appendChild(div);
+                });
+            } catch (e) {
+                console.error("Failed to load history", e);
+            }
+        }
+
+        // --- Chat Actions ---
+
+        async function createNewChat() {
+            // Reset UI
+            currentConversationId = null;
+            chatContainer.innerHTML = '';
+            chatContainer.appendChild(emptyState);
+            emptyState.classList.remove('hidden');
+            chatTitle.textContent = "New Chat";
+            updateTurns(10);
+            
+            // On mobile, close sidebar
+            if (window.innerWidth < 768) toggleSidebar();
+        }
+
+        async function loadConversation(id, title) {
+            if (isProcessing) return;
+            
+            currentConversationId = id;
+            chatTitle.textContent = title;
+            chatContainer.innerHTML = ''; // Clear existing
+            emptyState.classList.add('hidden'); // Hide empty state
+            
+            // Show loading
+            chatContainer.innerHTML = '<div class="flex justify-center mt-10"><div class="animate-spin h-6 w-6 border-2 border-blue-500 rounded-full border-t-transparent"></div></div>';
+
+            try {
+                const res = await fetchAuth(`/api/conversations/${id}/messages`);
+                const messages = await res.json();
+                
+                chatContainer.innerHTML = ''; // Clear loading
+                
+                let userMsgCount = 0;
+                messages.forEach(msg => {
+                    appendMessageUI(msg.role, msg.content);
+                    if (msg.role === 'user') userMsgCount++;
+                });
+                
+                updateTurns(10 - userMsgCount);
+                
+                // Scroll to bottom
+                scrollToBottom();
+
+            } catch (e) {
+                chatContainer.innerHTML = `<div class="text-red-400 text-center mt-4">Failed to load chat: ${e.message}</div>`;
+            }
+            
+            // On mobile, close sidebar
+            if (window.innerWidth < 768) toggleSidebar();
+        }
+
+        async function sendMessage() {
+            const content = messageInput.value.trim();
+            const model = modelSelect.value;
+            
+            if (!token) {
+                appendMessageUI('system', '请先登录后使用聊天功能');
+                return;
+            }
+            
+            if (!content || !model) {
+                if (!model) alert("Please select a model first.");
+                return;
+            }
+            
+            if (isProcessing) return;
+            isProcessing = true;
+            
+            // UI Updates
+            messageInput.value = '';
+            messageInput.disabled = true;
+            sendBtn.disabled = true;
+            emptyState.classList.add('hidden');
+            
+            // 1. Append User Message
+            appendMessageUI('user', content);
+            scrollToBottom();
+            
+            // 2. Show Typing Indicator
+            const typingId = showTypingIndicator();
+            scrollToBottom();
+
+            try {
+                // 3. API Call
+                const payload = {
+                    conversation_id: currentConversationId,
+                    content: content,
+                    model_alias: model
+                };
+                
+                const res = await fetchAuth('/api/chat/send', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                const data = await res.json();
+                
+                // Remove typing indicator
+                document.getElementById(typingId).remove();
+                
+                if (res.ok) {
+                    // 4. Append Assistant Message
+                    appendMessageUI('assistant', data.content);
+                    currentConversationId = data.conversation_id; // Update ID if it was new
+                    updateTurns(data.remaining_turns);
+                    
+                    // Refresh history list if it was a new chat
+                    if (chatTitle.textContent === "New Chat") {
+                        loadHistory();
+                        chatTitle.textContent = content.substring(0, 20) + "...";
+                    }
+                } else {
+                    appendMessageUI('system', `Error: ${data.detail}`);
+                }
+
+            } catch (e) {
+                document.getElementById(typingId)?.remove();
+                appendMessageUI('system', `Network Error: ${e.message}`);
+            } finally {
+                isProcessing = false;
+                messageInput.disabled = false;
+                sendBtn.disabled = false;
+                messageInput.focus();
+                scrollToBottom();
+            }
+        }
+
+        // --- UI Helpers ---
+
+        document.getElementById('chatForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            sendMessage();
+        });
+
+        function appendMessageUI(role, content) {
+            const div = document.createElement('div');
+            
+            if (role === 'user') {
+                div.className = "flex justify-end";
+                div.innerHTML = `
+                    <div class="bg-blue-600 text-white rounded-2xl rounded-tr-none px-4 py-3 max-w-[85%] sm:max-w-[75%] shadow-md">
+                        <p class="text-sm whitespace-pre-wrap leading-relaxed">${escapeHtml(content)}</p>
+                    </div>
+                `;
+            } else if (role === 'assistant') {
+                div.className = "flex justify-start";
+                div.innerHTML = `
+                    <div class="bg-gray-800 text-gray-100 rounded-2xl rounded-tl-none px-4 py-3 max-w-[85%] sm:max-w-[75%] border border-gray-700 shadow-md">
+                        <p class="text-sm whitespace-pre-wrap leading-relaxed">${formatMarkdown(content)}</p>
+                    </div>
+                `;
+            } else if (role === 'system') {
+                div.className = "flex justify-center";
+                div.innerHTML = `
+                    <div class="bg-red-900 bg-opacity-50 text-red-200 text-xs px-3 py-1 rounded-full border border-red-800">
+                        ${escapeHtml(content)}
+                    </div>
+                `;
+            }
+            
+            chatContainer.appendChild(div);
+        }
+
+        function showTypingIndicator() {
+            const id = 'typing-' + Date.now();
+            const div = document.createElement('div');
+            div.id = id;
+            div.className = "flex justify-start";
+            div.innerHTML = `
+                <div class="bg-gray-800 rounded-2xl rounded-tl-none px-4 py-4 border border-gray-700 shadow-md flex gap-1 items-center h-10">
+                    <div class="w-2 h-2 bg-gray-500 rounded-full typing-dot"></div>
+                    <div class="w-2 h-2 bg-gray-500 rounded-full typing-dot"></div>
+                    <div class="w-2 h-2 bg-gray-500 rounded-full typing-dot"></div>
+                </div>
+            `;
+            chatContainer.appendChild(div);
+            return id;
+        }
+
+        function updateTurns(count) {
+            turnsCount.textContent = `${Math.max(0, count)}/10`;
+            if (count <= 0) {
+                turnsCount.classList.remove('text-green-400');
+                turnsCount.classList.add('text-red-400');
+                messageInput.placeholder = "Limit reached. Start new chat.";
+            } else {
+                turnsCount.classList.add('text-green-400');
+                turnsCount.classList.remove('text-red-400');
+                messageInput.placeholder = "Type a message...";
+            }
+        }
+
+        function scrollToBottom() {
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebarOverlay');
+            
+            if (sidebar.classList.contains('-translate-x-full')) {
+                sidebar.classList.remove('-translate-x-full');
+                overlay.classList.remove('hidden');
+            } else {
+                sidebar.classList.add('-translate-x-full');
+                overlay.classList.add('hidden');
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('access_token');
+            window.location.href = '/login.html';
+        }
+
+        // Simple HTML Escape
+        function escapeHtml(text) {
+            if (!text) return "";
+            return text
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        // Basic Markdown Formatter (for code blocks mostly)
+        function formatMarkdown(text) {
+            if (!text) return "";
+            // Wrap code blocks
+            return text.replace(/```([\s\S]*?)```/g, '<pre class="bg-gray-900 p-2 rounded text-xs overflow-x-auto my-2"><code class="font-mono text-blue-300">$1</code></pre>')
+                       .replace(/`([^`]+)`/g, '<code class="bg-gray-900 px-1 rounded text-blue-300 font-mono text-xs">$1</code>')
+                       .replace(/\n/g, '<br>');
+        }
+
+    </script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+fastapi
+sqlmodel
+cryptography
+uvicorn
+httpx
+passlib
+python-jose[cryptography]
+argon2-cffi
+bcrypt
+python-multipart

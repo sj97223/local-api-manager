@@ -1,0 +1,1641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Local AI Gateway Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom scrollbar for dark mode */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1f2937; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #4b5563; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #6b7280; 
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 font-sans min-h-screen">
+
+    <!-- Security Modal -->
+    <div id="securityModal" class="fixed inset-0 bg-black bg-opacity-90 flex items-center justify-center z-50">
+        <div class="bg-gray-800 p-8 rounded-lg shadow-2xl w-full max-w-md border border-gray-700">
+            <h2 class="text-2xl font-bold mb-6 text-center text-blue-400">Security Check</h2>
+            <p class="mb-4 text-gray-400 text-sm text-center">Please enter the Session Master Password to access the dashboard.</p>
+            <form id="securityForm" class="space-y-4">
+                <div>
+                    <label for="masterPassword" class="block text-sm font-medium text-gray-300">Master Password</label>
+                    <input type="password" id="masterPassword" required 
+                        class="mt-1 block w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        placeholder="Enter password...">
+                </div>
+                <button type="submit" 
+                    class="w-full py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors">
+                    Unlock Dashboard
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Key Creation Modal -->
+    <div id="keyModal" class="fixed inset-0 bg-black bg-opacity-90 flex items-center justify-center z-50 hidden">
+        <div class="bg-gray-800 p-8 rounded-lg shadow-2xl w-full max-w-md border border-gray-700">
+            <h2 class="text-xl font-bold mb-6 text-white">Create New Local Key</h2>
+            <form id="keyForm" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-300">Key Name</label>
+                    <input type="text" id="keyNameInput" required placeholder="e.g. Web App"
+                        class="mt-1 block w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div class="flex space-x-3 pt-2">
+                    <button type="button" onclick="closeKeyModal()"
+                        class="flex-1 py-2 px-4 bg-gray-600 hover:bg-gray-500 text-white rounded-md text-sm font-medium transition-colors">
+                        Cancel
+                    </button>
+                    <button type="submit"
+                        class="flex-1 py-2 px-4 bg-blue-600 hover:bg-blue-500 text-white rounded-md text-sm font-medium transition-colors">
+                        Create
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- API Usage Modal -->
+    <div id="apiUsageModal" class="fixed inset-0 bg-black bg-opacity-90 flex items-center justify-center z-50 hidden">
+        <div class="bg-gray-800 p-8 rounded-lg shadow-2xl w-full max-w-2xl border border-gray-700">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-xl font-bold text-blue-400">API Usage Instructions</h2>
+                <button onclick="closeApiUsageModal()" class="text-gray-400 hover:text-white">✕</button>
+            </div>
+            
+            <div class="space-y-6 text-sm">
+                <!-- Endpoint -->
+                <div>
+                    <h3 class="font-semibold text-gray-300 mb-2">1. API Endpoint</h3>
+                    <div class="bg-gray-900 p-3 rounded border border-gray-700 font-mono text-green-400 select-all">
+                        POST <span id="usageEndpoint">/v1/chat/completions</span>
+                    </div>
+                </div>
+
+                <!-- Headers -->
+                <div>
+                    <h3 class="font-semibold text-gray-300 mb-2">2. Required Headers</h3>
+                    <div class="bg-gray-900 p-3 rounded border border-gray-700 font-mono text-gray-300">
+                        <div class="mb-1">Content-Type: application/json</div>
+                        <div>Authorization: Bearer <span id="usageKey" class="text-yellow-400 font-bold">sk-local-...</span></div>
+                    </div>
+                </div>
+
+                <!-- Example -->
+                <div>
+                    <h3 class="font-semibold text-gray-300 mb-2">3. cURL Example</h3>
+                    <div class="bg-gray-900 p-3 rounded border border-gray-700 font-mono text-gray-400 overflow-x-auto">
+<pre id="usageCurl">curl http://localhost:8000/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer sk-local-..." \
+  -d '{
+    "model": "gpt-4-turbo",
+    "messages": [{"role": "user", "content": "Hello!"}]
+  }'</pre>
+                        <button onclick="copyUsageCurl()" class="mt-2 text-xs text-blue-400 hover:text-blue-300 underline">Copy Command</button>
+                    </div>
+                </div>
+
+                <!-- Info -->
+                <div class="bg-blue-900 bg-opacity-20 border border-blue-800 p-4 rounded text-blue-200 text-xs">
+                    <p><strong>Note:</strong> Replace <code>"model"</code> with any Alias you configured in the Provider Management tab.</p>
+                </div>
+            </div>
+
+            <div class="mt-8 flex justify-end">
+                <button onclick="closeApiUsageModal()" class="px-4 py-2 bg-gray-600 hover:bg-gray-500 text-white rounded-md text-sm font-medium">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Provider Edit/Details Modal -->
+    <div id="providerEditModal" class="fixed inset-0 bg-black bg-opacity-90 flex items-center justify-center z-50 hidden">
+        <div class="bg-gray-800 p-8 rounded-lg shadow-2xl w-full max-w-2xl border border-gray-700 overflow-y-auto max-h-[90vh]">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-xl font-bold text-white">Edit Provider</h2>
+                <button onclick="closeProviderEditModal()" class="text-gray-400 hover:text-white">✕</button>
+            </div>
+            
+            <form id="editProviderForm" class="space-y-4">
+                <input type="hidden" id="editPId">
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-300">Alias Name</label>
+                        <input type="text" id="editPAlias" required
+                            class="mt-1 block w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-300">Platform</label>
+                        <select id="editPPlatform" required
+                            class="mt-1 block w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white focus:ring-blue-500">
+                            <option value="Gemini">Gemini</option>
+                            <option value="DeepSeek">DeepSeek</option>
+                            <option value="OpenAI">OpenAI</option>
+                            <option value="SiliconFlow">SiliconFlow</option>
+                            <option value="Mimo">Mimo</option>
+                            <option value="Custom">Custom</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-300">Base URL</label>
+                    <input type="text" id="editPBaseUrl" required
+                        class="mt-1 block w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white focus:ring-blue-500">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-300">API Key (Leave blank to keep unchanged)</label>
+                    <input type="password" id="editPApiKey" placeholder="Enter new key to update..."
+                        class="mt-1 block w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white focus:ring-blue-500">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-300">Real Model Name</label>
+                    <input type="text" id="editPModelName" required
+                        class="mt-1 block w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white focus:ring-blue-500">
+                </div>
+
+                <!-- Test Section inside Modal -->
+                <div class="bg-gray-900 p-4 rounded border border-gray-700 mt-4">
+                    <div class="flex justify-between items-center">
+                        <span class="text-sm font-medium text-gray-300">Connection Status</span>
+                        <button type="button" id="btnEditTest" onclick="testEditConnection()"
+                            class="px-3 py-1 bg-gray-700 hover:bg-gray-600 text-white rounded text-xs flex items-center gap-2 transition-colors">
+                            Test Connection
+                        </button>
+                    </div>
+                    <div id="editTestMessage" class="text-xs mt-2 text-gray-500">Click test to verify connection...</div>
+                </div>
+
+                <div class="flex space-x-3 pt-6 border-t border-gray-700 mt-6">
+                    <button type="button" onclick="deleteProvider()"
+                        class="px-4 py-2 bg-red-900 hover:bg-red-800 text-red-200 rounded-md text-sm font-medium transition-colors">
+                        Delete
+                    </button>
+                    <div class="flex-1"></div>
+                    <button type="button" onclick="closeProviderEditModal()"
+                        class="px-4 py-2 bg-gray-600 hover:bg-gray-500 text-white rounded-md text-sm font-medium transition-colors">
+                        Cancel
+                    </button>
+                    <button type="submit"
+                        class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-md text-sm font-medium transition-colors">
+                        Save Changes
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Main Dashboard -->
+    <div id="dashboard" class="container mx-auto px-4 py-8 hidden">
+        <header class="mb-8 flex justify-between items-center">
+            <div>
+                <h1 class="text-3xl font-bold text-blue-400">Local AI Gateway</h1>
+                <p class="text-gray-400 mt-1">Manage your LLM providers and access keys</p>
+            </div>
+            <div class="flex items-center space-x-4">
+                <div class="text-sm text-gray-500">
+                    Status: <span class="text-green-400">● Online</span>
+                </div>
+                <div class="text-sm text-gray-300 hidden md:block">
+                    <span class="text-gray-500">User:</span> <span id="headerUsername" class="font-medium">-</span>
+                </div>
+                <button onclick="goDemoPlayground()" class="px-3 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded text-sm transition-colors">
+                    Demo Playground
+                </button>
+                <button onclick="logout()" class="px-3 py-1 bg-red-900 hover:bg-red-800 text-red-200 rounded text-sm transition-colors">
+                    Logout
+                </button>
+            </div>
+        </header>
+
+        <!-- Tabs -->
+        <div class="flex border-b border-gray-700 mb-6">
+            <button id="tabProviders" class="px-6 py-3 text-blue-400 border-b-2 border-blue-400 font-medium focus:outline-none transition-colors">
+                Provider Management
+            </button>
+            <button id="tabBatch" class="px-6 py-3 text-gray-400 hover:text-gray-200 font-medium focus:outline-none transition-colors">
+                Batch Operations
+            </button>
+            <button id="tabKeys" class="px-6 py-3 text-gray-400 hover:text-gray-200 font-medium focus:outline-none transition-colors">
+                Local Keys
+            </button>
+            <button id="tabPlayground" class="px-6 py-3 text-gray-400 hover:text-gray-200 font-medium focus:outline-none transition-colors">
+                Playground
+            </button>
+        </div>
+
+        <!-- Provider Management Section -->
+        <section id="sectionProviders">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                
+                <!-- Add Provider Form -->
+                <div class="lg:col-span-1 bg-gray-800 p-6 rounded-lg border border-gray-700 h-fit">
+                    <h2 class="text-xl font-semibold mb-4 text-white">Add New Provider</h2>
+                    <form id="addProviderForm" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-300">Alias Name</label>
+                            <input type="text" id="pAlias" required placeholder="e.g. gpt-4-turbo"
+                                class="mt-1 block w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white focus:ring-blue-500 focus:border-blue-500">
+                            <p class="text-xs text-gray-500 mt-1">Used in API calls as "model"</p>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-300">Platform</label>
+                            <select id="pPlatform" required
+                                class="mt-1 block w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white focus:ring-blue-500 focus:border-blue-500">
+                                <option value="" disabled selected>Select Platform</option>
+                                <option value="Gemini">Gemini</option>
+                                <option value="DeepSeek">DeepSeek</option>
+                                <option value="OpenAI">OpenAI</option>
+                                <option value="SiliconFlow">SiliconFlow</option>
+                                <option value="Mimo">Mimo</option>
+                                <option value="Custom">Custom</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-300">Base URL</label>
+                            <input type="text" id="pBaseUrl" required
+                                class="mt-1 block w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white focus:ring-blue-500 focus:border-blue-500">
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-300">API Key</label>
+                            <input type="password" id="pApiKey" required
+                                class="mt-1 block w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white focus:ring-blue-500 focus:border-blue-500">
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-300">Real Model Name</label>
+                            <input type="text" id="pModelName" required placeholder="e.g. gemini-1.5-pro"
+                                class="mt-1 block w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white focus:ring-blue-500 focus:border-blue-500">
+                        </div>
+
+                        <div class="flex space-x-3 pt-2">
+                            <button type="button" id="btnTestConnection"
+                                class="flex-1 py-2 px-4 bg-gray-600 hover:bg-gray-500 text-white rounded-md text-sm font-medium transition-colors flex items-center justify-center gap-2">
+                                Test Connection
+                                <span id="testStatusIcon"></span>
+                            </button>
+                            <button type="submit"
+                                class="flex-1 py-2 px-4 bg-blue-600 hover:bg-blue-500 text-white rounded-md text-sm font-medium transition-colors">
+                                Save Provider
+                            </button>
+                        </div>
+                        <div id="testMessage" class="text-xs mt-2 hidden"></div>
+                    </form>
+                </div>
+
+                <!-- Provider List -->
+                <div class="lg:col-span-2 bg-gray-800 rounded-lg border border-gray-700 overflow-hidden">
+                    <div class="p-6 border-b border-gray-700 flex justify-between items-center">
+                        <h2 class="text-xl font-semibold text-white">Configured Providers</h2>
+                        <button id="btnRefreshProviders" onclick="refreshAllProviders()" class="text-sm text-blue-400 hover:text-blue-300 flex items-center gap-1">
+                <span id="refreshIcon">↻</span> Refresh & Check All
+            </button>
+                        <button id="btnDeleteSelected" onclick="deleteSelectedProviders()" class="ml-3 text-sm bg-red-600 hover:bg-red-500 text-white px-3 py-1 rounded disabled:bg-gray-700 disabled:text-gray-500 transition-colors" disabled>
+                            Delete Selected
+                        </button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm text-gray-400">
+                            <thead class="bg-gray-750 text-gray-200 uppercase bg-gray-900">
+                                <tr>
+                                    <th class="px-6 py-3">
+                                        <input type="checkbox" id="selectAllProviders" onclick="selectAllProviders(this.checked)" class="w-4 h-4 rounded border-gray-600 bg-gray-800">
+                                    </th>
+                                    <th class="px-6 py-3">Alias</th>
+                                    <th class="px-6 py-3">Platform</th>
+                                    <th class="px-6 py-3">Base URL</th>
+                                    <th class="px-6 py-3">Real Model</th>
+                                    <th class="px-6 py-3">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="providerTableBody" class="divide-y divide-gray-700">
+                                <!-- Rows will be injected here -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Batch Operations Section -->
+        <section id="sectionBatch" class="hidden">
+            <div class="max-w-4xl mx-auto space-y-8">
+                
+                <!-- Import Card -->
+                <div class="bg-gray-800 rounded-lg border border-gray-700 p-8">
+                    <h2 class="text-xl font-bold mb-4 text-white flex items-center gap-2">
+                        <span>📤</span> Batch Import Providers
+                    </h2>
+                    <p class="text-gray-400 text-sm mb-6">Upload a CSV file to bulk add providers. Duplicate aliases will be skipped.</p>
+                    
+                    <div class="flex flex-col gap-6">
+                        <!-- Step 1: Template -->
+                        <div class="flex items-center justify-between bg-gray-900 p-4 rounded border border-gray-700">
+                            <div>
+                                <h3 class="font-medium text-gray-300">1. Download Template</h3>
+                                <p class="text-xs text-gray-500">Get the standard CSV format</p>
+                            </div>
+                            <button onclick="downloadTemplate()" class="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded text-sm transition-colors">
+                                Download CSV
+                            </button>
+                        </div>
+
+                        <!-- Step 2: Upload -->
+                        <div class="border-2 border-dashed border-gray-600 rounded-lg p-8 text-center hover:border-blue-500 transition-colors"
+                             id="dropZone"
+                             ondragover="event.preventDefault(); this.classList.add('border-blue-500')"
+                             ondragleave="this.classList.remove('border-blue-500')"
+                             ondrop="handleDrop(event)">
+                            
+                            <input type="file" id="importFile" accept=".csv" class="hidden" onchange="handleFileSelect(this)">
+                            
+                            <div class="space-y-2">
+                                <div class="text-4xl">📄</div>
+                                <p class="text-gray-300 font-medium">Drag & Drop CSV here</p>
+                                <p class="text-gray-500 text-sm">or</p>
+                                <button onclick="document.getElementById('importFile').click()" class="text-blue-400 hover:text-blue-300 underline text-sm">
+                                    Browse Files
+                                </button>
+                            </div>
+                            <p id="selectedFileName" class="mt-4 text-green-400 text-sm font-medium hidden"></p>
+                        </div>
+
+                        <!-- Action -->
+                        <button onclick="uploadImport()" id="btnImport" disabled
+                            class="w-full py-3 bg-blue-600 hover:bg-blue-500 disabled:bg-gray-700 disabled:text-gray-500 text-white rounded-lg font-bold transition-colors shadow-lg">
+                            Start Import
+                        </button>
+                    </div>
+
+                    <!-- Results -->
+                    <div id="importResult" class="mt-6 hidden">
+                        <div class="bg-gray-900 rounded p-4 border border-gray-700">
+                            <h3 class="font-bold text-gray-300 mb-2">Import Results</h3>
+                            <div class="grid grid-cols-2 gap-4 mb-4">
+                                <div class="bg-green-900 bg-opacity-20 p-3 rounded text-center">
+                                    <div class="text-2xl font-bold text-green-400" id="resSuccess">0</div>
+                                    <div class="text-xs text-gray-400">Success</div>
+                                </div>
+                                <div class="bg-red-900 bg-opacity-20 p-3 rounded text-center">
+                                    <div class="text-2xl font-bold text-red-400" id="resFailed">0</div>
+                                    <div class="text-xs text-gray-400">Failed</div>
+                                </div>
+                            </div>
+                            <div id="resErrors" class="text-xs text-red-300 font-mono max-h-32 overflow-y-auto space-y-1"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Export Card -->
+                <div class="bg-gray-800 rounded-lg border border-gray-700 p-8">
+                    <h2 class="text-xl font-bold mb-4 text-white flex items-center gap-2">
+                        <span>📥</span> Batch Export Providers
+                    </h2>
+                    <p class="text-gray-400 text-sm mb-6">Download all your configured providers as a CSV file. Includes API Keys (Decrypted).</p>
+                    
+                    <div class="flex items-center justify-between bg-gray-900 p-4 rounded border border-gray-700">
+                        <div>
+                            <h3 class="font-medium text-gray-300">Export All Data</h3>
+                            <p class="text-xs text-gray-500">Format: CSV (UTF-8)</p>
+                        </div>
+                        <button onclick="exportProviders()" class="px-6 py-2 bg-green-600 hover:bg-green-500 text-white rounded font-medium transition-colors">
+                            Export CSV
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- Local Keys Section -->
+        <section id="sectionKeys" class="hidden">
+            <div class="max-w-4xl mx-auto">
+                <div class="bg-gray-800 rounded-lg border border-gray-700 overflow-hidden">
+                    <div class="p-6 border-b border-gray-700 flex justify-between items-center">
+                        <div>
+                            <h2 class="text-xl font-semibold text-white">Local Access Keys</h2>
+                            <p class="text-sm text-gray-400 mt-1">Use these keys in your client applications (Authorization: Bearer sk-local-...)</p>
+                        </div>
+                        <button onclick="generateKey()" 
+                            class="py-2 px-4 bg-green-600 hover:bg-green-500 text-white rounded-md text-sm font-medium transition-colors flex items-center gap-2">
+                            <span>+</span> Generate New Key
+                        </button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm text-gray-400">
+                            <thead class="bg-gray-900 text-gray-200 uppercase">
+                                <tr>
+                                    <th class="px-6 py-3">Name</th>
+                                    <th class="px-6 py-3">Key Token</th>
+                                    <th class="px-6 py-3">Status</th>
+                                    <th class="px-6 py-3">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="keysTableBody" class="divide-y divide-gray-700">
+                                <!-- Rows injected here -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Delete Key Confirmation Modal -->
+        <div id="deleteKeyModal" class="fixed inset-0 bg-black bg-opacity-90 flex items-center justify-center z-50 hidden">
+            <div class="bg-gray-800 p-8 rounded-lg shadow-2xl w-full max-w-sm border border-gray-700">
+                <h2 class="text-xl font-bold mb-4 text-white">Revoke Key?</h2>
+                <p class="text-gray-400 mb-6">Are you sure you want to delete this key? This action cannot be undone and any apps using it will stop working.</p>
+                <input type="hidden" id="deleteKeyId">
+                <div class="flex space-x-3">
+                    <button onclick="closeDeleteKeyModal()" class="flex-1 py-2 px-4 bg-gray-600 hover:bg-gray-500 text-white rounded-md">Cancel</button>
+                    <button onclick="confirmDeleteKey()" class="flex-1 py-2 px-4 bg-red-600 hover:bg-red-500 text-white rounded-md">Revoke</button>
+                </div>
+            </div>
+        </div>
+        <div id="confirmModal" class="fixed inset-0 bg-black bg-opacity-80 flex items-center justify-center z-50 hidden">
+            <div class="bg-gray-800 p-6 rounded-lg shadow-2xl w-full max-w-sm border border-gray-700">
+                <h2 id="confirmTitle" class="text-xl font-bold mb-4 text-white">Confirm Action</h2>
+                <p id="confirmMessage" class="text-gray-300 mb-6">Are you sure?</p>
+                <div class="flex space-x-3">
+                    <button onclick="closeConfirmModal()" class="flex-1 py-2 px-4 bg-gray-600 hover:bg-gray-500 text-white rounded-md">Cancel</button>
+                    <button id="confirmOkBtn" class="flex-1 py-2 px-4 bg-red-600 hover:bg-red-500 text-white rounded-md">Confirm</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Playground Section -->
+        <section id="sectionPlayground" class="hidden h-[calc(100vh-250px)] flex flex-col">
+            <div class="grid grid-cols-4 gap-6 h-full">
+                <!-- Sidebar Config -->
+                <div class="col-span-1 bg-gray-800 rounded-lg border border-gray-700 p-6 h-full overflow-y-auto">
+                    <h2 class="text-xl font-bold mb-6 text-white">Config</h2>
+                    
+                    <div class="space-y-6">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-300 mb-2">1. Select Local Key</label>
+                            <select id="pgKeySelect" class="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white focus:ring-blue-500">
+                                <option value="" disabled selected>Loading keys...</option>
+                            </select>
+                            <p class="text-xs text-gray-500 mt-1">Simulates client auth</p>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-300 mb-2">2. Select Model (Alias)</label>
+                            <select id="pgModelSelect" class="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white focus:ring-blue-500">
+                                <option value="" disabled selected>Loading models...</option>
+                            </select>
+                            <p class="text-xs text-gray-500 mt-1">Target provider alias</p>
+                        </div>
+
+                        <div class="pt-4 border-t border-gray-700">
+                            <div class="text-xs text-gray-400">
+                                <p class="mb-1">Endpoint:</p>
+                                <code class="bg-gray-900 px-1 py-0.5 rounded text-blue-300">POST /v1/chat/completions</code>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Chat Interface -->
+                <div class="col-span-3 bg-gray-800 rounded-lg border border-gray-700 flex flex-col h-full overflow-hidden">
+                    <!-- Messages Area -->
+                    <div id="chatMessages" class="flex-1 overflow-y-auto p-6 space-y-4">
+                        <div class="flex justify-start">
+                            <div class="bg-gray-700 text-gray-200 rounded-lg py-2 px-4 max-w-[80%] rounded-tl-none">
+                                <p>Welcome to the Playground! Select a Key and Model to start testing.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Input Area -->
+                    <div class="p-4 bg-gray-900 border-t border-gray-700">
+                        <form id="chatForm" class="flex gap-4">
+                            <input type="text" id="chatInput" autocomplete="off" placeholder="Type a message..."
+                                class="flex-1 px-4 py-3 bg-gray-800 border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <button type="submit" id="sendBtn"
+                                class="px-6 py-3 bg-blue-600 hover:bg-blue-500 text-white font-medium rounded-lg transition-colors flex items-center gap-2">
+                                <span>Send</span>
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 transform rotate-90" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                                </svg>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+    <div id="toast" class="fixed bottom-4 right-4 bg-gray-800 text-white px-6 py-3 rounded-lg shadow-lg transform translate-y-20 opacity-0 transition-all duration-300 z-50 border border-gray-700">
+        <div class="flex items-center gap-3">
+            <span id="toastIcon"></span>
+            <span id="toastMessage" class="text-sm font-medium"></span>
+        </div>
+    </div>
+
+    <script>
+        // --- Logger Utility ---
+        const Logger = {
+            info: (msg, data) => console.log(`[INFO] ${msg}`, data || ''),
+            error: (msg, err) => console.error(`[ERROR] ${msg}`, err || ''),
+            warn: (msg, data) => console.warn(`[WARN] ${msg}`, data || '')
+        };
+
+        // --- Toast System ---
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toastIcon');
+            const text = document.getElementById('toastMessage');
+            
+            icon.innerHTML = type === 'success' ? '✅' : (type === 'error' ? '❌' : '⚠️');
+            text.textContent = message;
+            
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            Logger.info(`Toast: ${message} (${type})`);
+            
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        // --- Playground Logic ---
+        async function initPlayground() {
+            // Load Keys
+            const keySelect = document.getElementById('pgKeySelect');
+            try {
+                const res = await fetchAuth('/api/keys');
+                const keys = await res.json();
+                keySelect.innerHTML = '<option value="" disabled selected>Select a Key</option>';
+                keys.forEach(k => {
+                    if (k.is_active) {
+                        const option = document.createElement('option');
+                        option.value = k.key_string;
+                        option.text = `${k.name} (${k.key_string.substring(0, 12)}...)`;
+                        keySelect.appendChild(option);
+                    }
+                });
+                if (keys.length === 0) {
+                     keySelect.innerHTML = '<option value="" disabled>No active keys found</option>';
+                }
+            } catch (e) {
+                keySelect.innerHTML = '<option value="" disabled>Error loading keys</option>';
+            }
+
+            // Load Models
+            const modelSelect = document.getElementById('pgModelSelect');
+            try {
+                const res = await fetchAuth('/api/providers');
+                const providers = await res.json();
+                modelSelect.innerHTML = '<option value="" disabled selected>Select a Model</option>';
+                providers.forEach(p => {
+                    const option = document.createElement('option');
+                    option.value = p.alias_name;
+                    option.text = `${p.alias_name} (${p.platform})`;
+                    modelSelect.appendChild(option);
+                });
+                if (providers.length === 0) {
+                     modelSelect.innerHTML = '<option value="" disabled>No providers found</option>';
+                }
+            } catch (e) {
+                modelSelect.innerHTML = '<option value="" disabled>Error loading models</option>';
+            }
+        }
+
+        document.getElementById('chatForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const input = document.getElementById('chatInput');
+            const message = input.value.trim();
+            if (!message) return;
+
+            const key = document.getElementById('pgKeySelect').value;
+            const model = document.getElementById('pgModelSelect').value;
+
+            if (!key || !model) {
+                alert("Please select both a Local Key and a Model.");
+                return;
+            }
+
+            // Append User Message
+            appendMessage('user', message);
+            input.value = '';
+
+            // Show Loading
+            const loadingId = appendMessage('assistant', 'Thinking...');
+
+            try {
+                const res = await fetch('/v1/chat/completions', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${key}`
+                    },
+                    body: JSON.stringify({
+                        model: model,
+                        messages: [{ role: 'user', content: message }],
+                        stream: false // Simple non-streaming for MVP
+                    })
+                });
+
+                const data = await res.json();
+                
+                // Remove Loading
+                document.getElementById(loadingId).remove();
+
+                if (res.ok) {
+                    const reply = data.choices?.[0]?.message?.content || "No response content.";
+                    appendMessage('assistant', reply);
+                } else {
+                    appendMessage('system', `Error: ${data.detail || data.error || 'Unknown error'}`);
+                }
+
+            } catch (err) {
+                document.getElementById(loadingId).remove();
+                appendMessage('system', `Network Error: ${err.message}`);
+            }
+        });
+
+        function appendMessage(role, text) {
+            const container = document.getElementById('chatMessages');
+            const div = document.createElement('div');
+            const id = 'msg-' + Date.now();
+            div.id = id;
+            
+            let bgClass = 'bg-gray-700 text-gray-200';
+            let alignClass = 'justify-start';
+            let roundedClass = 'rounded-tl-none';
+
+            if (role === 'user') {
+                bgClass = 'bg-blue-600 text-white';
+                alignClass = 'justify-end';
+                roundedClass = 'rounded-tr-none';
+            } else if (role === 'system') {
+                bgClass = 'bg-red-900 text-red-200 border border-red-700';
+            }
+
+            div.className = `flex ${alignClass}`;
+            div.innerHTML = `
+                <div class="${bgClass} rounded-lg py-2 px-4 max-w-[80%] ${roundedClass} shadow-sm">
+                    <p class="whitespace-pre-wrap text-sm">${text}</p>
+                </div>
+            `;
+            
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+            return id;
+        }
+
+        // --- State Management ---
+        const state = {
+            token: null
+        };
+
+        // --- Elements ---
+        const securityModal = document.getElementById('securityModal');
+        const dashboard = document.getElementById('dashboard');
+        // Removed securityForm logic as we now use JWT from login page
+        
+        const tabProviders = document.getElementById('tabProviders');
+        const tabBatch = document.getElementById('tabBatch');
+        const tabKeys = document.getElementById('tabKeys');
+        const tabPlayground = document.getElementById('tabPlayground');
+        const sectionProviders = document.getElementById('sectionProviders');
+        const sectionBatch = document.getElementById('sectionBatch');
+        const sectionKeys = document.getElementById('sectionKeys');
+        const sectionPlayground = document.getElementById('sectionPlayground');
+
+        const pPlatform = document.getElementById('pPlatform');
+        const pBaseUrl = document.getElementById('pBaseUrl');
+
+        // --- Constants ---
+        const BASE_URLS = {
+            "Gemini": "https://generativelanguage.googleapis.com/v1beta/openai/",
+            "DeepSeek": "https://api.deepseek.com",
+            "SiliconFlow": "https://api.siliconflow.cn/v1",
+            "OpenAI": "https://api.openai.com/v1",
+            "Aliyun": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+            "iflow": "https://apis.iflow.cn/v1",
+            "Mimo": "https://api.xiaomimimo.com/v1",
+            "Custom": ""
+        };
+
+        // --- Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            const token = localStorage.getItem('access_token');
+            if (!token) {
+                window.location.href = '/login.html';
+                return;
+            }
+            
+            // Check token validity (optional, for now just presence)
+            state.token = token;
+            
+            // Remove Security Modal logic (legacy)
+            securityModal.classList.add('hidden');
+            dashboard.classList.remove('hidden');
+            loadUser();
+            loadProviders();
+        });
+
+        function logout() {
+            localStorage.removeItem('access_token');
+            window.location.href = '/login.html';
+        }
+
+        // --- API Helper ---
+        async function fetchAuth(url, options = {}) {
+            const headers = options.headers || {};
+            headers['Authorization'] = `Bearer ${state.token}`;
+            options.headers = headers;
+            
+            const res = await fetch(url, options);
+            if (res.status === 401) {
+                logout();
+                return;
+            }
+            return res;
+        }
+
+        async function loadUser() {
+            try {
+                const res = await fetchAuth('/api/me');
+                if (!res) return;
+                const data = await res.json();
+                const el = document.getElementById('headerUsername');
+                if (data && data.username && el) {
+                    el.textContent = data.username;
+                }
+            } catch (e) {}
+        }
+
+        function goDemoPlayground() {
+            window.location.href = '/playground/chat';
+        }
+
+        window.addEventListener('storage', (e) => {
+            if (e.key === 'access_token') {
+                const token = localStorage.getItem('access_token');
+                state.token = token;
+                loadUser();
+            }
+        });
+
+        // --- Tabs ---
+        tabProviders.addEventListener('click', () => switchTab('providers'));
+        tabBatch.addEventListener('click', () => switchTab('batch'));
+        tabKeys.addEventListener('click', () => switchTab('keys'));
+        tabPlayground.addEventListener('click', () => switchTab('playground'));
+
+        function switchTab(tab) {
+            // Reset all
+            [sectionProviders, sectionBatch, sectionKeys, sectionPlayground].forEach(el => el.classList.add('hidden'));
+            [tabProviders, tabBatch, tabKeys, tabPlayground].forEach(el => {
+                el.classList.remove('text-blue-400', 'border-b-2', 'border-blue-400');
+                el.classList.add('text-gray-400');
+            });
+
+            if (tab === 'providers') {
+                sectionProviders.classList.remove('hidden');
+                tabProviders.classList.add('text-blue-400', 'border-b-2', 'border-blue-400');
+                tabProviders.classList.remove('text-gray-400');
+                loadProviders();
+            } else if (tab === 'batch') {
+                sectionBatch.classList.remove('hidden');
+                tabBatch.classList.add('text-blue-400', 'border-b-2', 'border-blue-400');
+                tabBatch.classList.remove('text-gray-400');
+            } else if (tab === 'keys') {
+                sectionKeys.classList.remove('hidden');
+                tabKeys.classList.add('text-blue-400', 'border-b-2', 'border-blue-400');
+                tabKeys.classList.remove('text-gray-400');
+                loadKeys();
+            } else if (tab === 'playground') {
+                sectionPlayground.classList.remove('hidden');
+                tabPlayground.classList.add('text-blue-400', 'border-b-2', 'border-blue-400');
+                tabPlayground.classList.remove('text-gray-400');
+                initPlayground();
+            }
+        }
+
+        // --- Batch Logic ---
+        async function downloadTemplate() {
+            try {
+                const res = await fetchAuth('/api/providers/template');
+                if (!res.ok) throw new Error("Download failed");
+                const blob = await res.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = "provider_template.csv";
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+            } catch (e) {
+                alert("Error downloading template");
+            }
+        }
+
+        async function exportProviders() {
+            try {
+                const res = await fetchAuth('/api/providers/export');
+                if (!res.ok) throw new Error("Export failed");
+                const blob = await res.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                // Get filename from header or default
+                const contentDisposition = res.headers.get('Content-Disposition');
+                let filename = "providers_export.csv";
+                if (contentDisposition) {
+                     const match = contentDisposition.match(/filename="?([^"]+)"?/);
+                     if (match) filename = match[1];
+                }
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+            } catch (e) {
+                alert("Error exporting providers");
+            }
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            document.getElementById('dropZone').classList.remove('border-blue-500');
+            const files = e.dataTransfer.files;
+            if (files.length) {
+                document.getElementById('importFile').files = files;
+                handleFileSelect(document.getElementById('importFile'));
+            }
+        }
+
+        function handleFileSelect(input) {
+            const file = input.files[0];
+            const nameDisplay = document.getElementById('selectedFileName');
+            const btn = document.getElementById('btnImport');
+            
+            if (file) {
+                nameDisplay.textContent = `Selected: ${file.name}`;
+                nameDisplay.classList.remove('hidden');
+                btn.disabled = false;
+            } else {
+                nameDisplay.classList.add('hidden');
+                btn.disabled = true;
+            }
+            
+            // Hide previous results
+            document.getElementById('importResult').classList.add('hidden');
+        }
+
+        async function uploadImport() {
+            const input = document.getElementById('importFile');
+            if (!input.files[0]) return;
+
+            const btn = document.getElementById('btnImport');
+            btn.disabled = true;
+            btn.innerHTML = 'Importing...';
+            
+            const formData = new FormData();
+            formData.append('file', input.files[0]);
+            
+            try {
+                // Manually setting Authorization header for FormData upload
+                const token = localStorage.getItem('access_token');
+                const res = await fetch('/api/providers/import', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: formData
+                });
+                
+                const data = await res.json();
+                
+                if (res.ok) {
+                    showToast("Import Completed!");
+                    // Show Results
+                    document.getElementById('resSuccess').textContent = data.success;
+                    document.getElementById('resFailed').textContent = data.failed;
+                    
+                    const errDiv = document.getElementById('resErrors');
+                    errDiv.innerHTML = '';
+                    if (data.errors && data.errors.length > 0) {
+                        data.errors.forEach(e => {
+                            const p = document.createElement('div');
+                            p.textContent = e;
+                            errDiv.appendChild(p);
+                        });
+                    } else {
+                        errDiv.innerHTML = '<span class="text-green-400">No errors.</span>';
+                    }
+                    
+                    document.getElementById('importResult').classList.remove('hidden');
+                    
+                    // Reset File Input
+                    input.value = '';
+                    document.getElementById('selectedFileName').classList.add('hidden');
+                } else {
+                    alert("Import Failed: " + data.detail);
+                }
+            } catch (e) {
+                alert("Network Error: " + e.message);
+            } finally {
+                btn.disabled = false; // Keep disabled until new file? Or allow retry.
+                // Actually if file is still selected, allow retry? 
+                // But we cleared input value above on success.
+                if (!input.value) btn.disabled = true;
+                btn.innerHTML = 'Start Import';
+            }
+        }
+
+        // --- Provider Logic ---
+        
+        // Debounce map for provider testing
+        const testLocks = new Set();
+
+        pPlatform.addEventListener('change', () => {
+            const val = pPlatform.value;
+            if (BASE_URLS[val]) {
+                pBaseUrl.value = BASE_URLS[val];
+            }
+        });
+
+        document.getElementById('btnTestConnection').addEventListener('click', async () => {
+            const btn = document.getElementById('btnTestConnection');
+            const icon = document.getElementById('testStatusIcon');
+            const msg = document.getElementById('testMessage');
+            
+            // Basic validation
+            if (!pBaseUrl.value || !document.getElementById('pApiKey').value) {
+                alert("Please fill in Base URL and API Key first.");
+                return;
+            }
+
+            btn.disabled = true;
+            btn.classList.add('opacity-50', 'cursor-not-allowed');
+            icon.innerHTML = '<span class="animate-spin inline-block w-4 h-4 border-2 border-current border-t-transparent rounded-full"></span>';
+            msg.classList.add('hidden');
+
+            try {
+                const res = await fetch('/api/providers/test', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        platform: pPlatform.value,
+                        base_url: pBaseUrl.value,
+                        api_key: document.getElementById('pApiKey').value,
+                        model_name: document.getElementById('pModelName').value || 'default'
+                    })
+                });
+                
+                const data = await res.json();
+                
+                if (res.ok) {
+                    icon.innerHTML = '✅'; 
+                    msg.textContent = "Connection Successful!";
+                    msg.className = "text-xs mt-2 text-green-400 block";
+                } else {
+                    icon.innerHTML = '❌'; 
+                    msg.textContent = `Error: ${data.detail}`;
+                    msg.className = "text-xs mt-2 text-red-400 block";
+                }
+            } catch (err) {
+                icon.innerHTML = '❌';
+                msg.textContent = `Network Error: ${err.message}`;
+                msg.className = "text-xs mt-2 text-red-400 block";
+            } finally {
+                btn.disabled = false;
+                btn.classList.remove('opacity-50', 'cursor-not-allowed');
+            }
+        });
+
+        document.getElementById('addProviderForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const payload = {
+                alias_name: document.getElementById('pAlias').value,
+                platform: pPlatform.value,
+                base_url: pBaseUrl.value,
+                api_key: document.getElementById('pApiKey').value,
+                real_model_name: document.getElementById('pModelName').value
+            };
+
+            try {
+                const res = await fetchAuth('/api/providers', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                if (!res.ok) {
+                    const err = await res.json();
+                    throw new Error(err.detail);
+                }
+                
+                // Success
+                document.getElementById('addProviderForm').reset();
+                document.getElementById('testStatusIcon').innerHTML = '';
+                document.getElementById('testMessage').classList.add('hidden');
+                loadProviders();
+                alert("Provider added successfully!");
+            } catch (err) {
+                alert("Failed to add provider: " + err.message);
+            }
+        });
+
+        async function loadProviders() {
+            const btn = document.getElementById('btnRefreshProviders');
+            const icon = document.getElementById('refreshIcon');
+            const delBtn = document.getElementById('btnDeleteSelected');
+            
+            // Prevent spamming
+            if (btn && btn.disabled) return;
+
+            Logger.info("Starting Provider List Refresh...");
+
+            // UI Loading State
+            if (btn) {
+                btn.disabled = true;
+                btn.classList.add('opacity-50', 'cursor-not-allowed');
+                icon.classList.add('animate-spin', 'inline-block');
+            }
+
+            try {
+                const start = performance.now();
+                const res = await fetchAuth('/api/providers');
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                
+                const providers = await res.json();
+                const duration = (performance.now() - start).toFixed(0);
+                Logger.info(`Providers loaded in ${duration}ms`, providers);
+
+                const tbody = document.getElementById('providerTableBody');
+                tbody.innerHTML = '';
+
+                providers.forEach(p => {
+                    const checked = selectedProviderIds.has(p.id) ? 'checked' : '';
+                    let statusHtml = '<span class="text-gray-500 text-xs">Unknown</span>';
+                    let lastCheckedHtml = '';
+                    
+                    if (p.is_alive !== null) {
+                        if (p.is_alive) {
+                            statusHtml = '<span class="text-green-400 font-bold">● Alive</span>';
+                        } else {
+                            statusHtml = '<span class="text-red-400 font-bold">● Dead</span>';
+                        }
+                    }
+                    
+                    if (p.last_checked_at) {
+                         const date = new Date(p.last_checked_at);
+                         lastCheckedHtml = `<div class="text-[10px] text-gray-500 mt-1">Checked: ${date.toLocaleTimeString()}</div>`;
+                    }
+
+                    const row = `
+                        <tr class="hover:bg-gray-800 transition-colors cursor-pointer group" onclick="openProviderEdit(${p.id}, '${p.alias_name}', '${p.platform}', '${p.base_url}', '${p.real_model_name}')">
+                            <td class="px-6 py-4" onclick="event.stopPropagation()">
+                                <input type="checkbox" class="w-4 h-4 rounded border-gray-600 bg-gray-800" ${checked} onclick="toggleProviderSelection(event, ${p.id})">
+                            </td>
+                            <td class="px-6 py-4 font-medium text-white">${p.alias_name}</td>
+                            <td class="px-6 py-4">
+                                <span class="px-2 py-1 text-xs font-semibold rounded-full bg-blue-900 text-blue-200">${p.platform}</span>
+                            </td>
+                            <td class="px-6 py-4 truncate max-w-xs" title="${p.base_url}">${p.base_url}</td>
+                            <td class="px-6 py-4">${p.real_model_name}</td>
+                            <td class="px-6 py-4" onclick="event.stopPropagation()">
+                                <div class="flex items-center justify-between">
+                                    <div class="flex flex-col">
+                                        ${statusHtml}
+                                        ${lastCheckedHtml}
+                                    </div>
+                                    <button id="btn-test-${p.id}" onclick="testSavedProvider(${p.id})" 
+                                        class="ml-3 px-3 py-1 bg-gray-700 hover:bg-gray-600 text-white rounded text-xs flex items-center gap-1 transition-all active:scale-95"
+                                        title="Force Manual Status Check">
+                                        <span id="btn-icon-${p.id}">↻</span> <span>Check</span>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                    tbody.innerHTML += row;
+                });
+                
+                if (providers.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-4 text-center text-gray-500">No providers configured yet.</td></tr>';
+                }
+                
+                if (btn) showToast("Provider list updated");
+                updateDeleteButtonState();
+
+            } catch (err) {
+                Logger.error("Failed to load providers", err);
+                showToast("Failed to refresh list: " + err.message, 'error');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.classList.remove('opacity-50', 'cursor-not-allowed');
+                    icon.classList.remove('animate-spin');
+                }
+            }
+        }
+
+        async function refreshAllProviders() {
+            const btn = document.getElementById('btnRefreshProviders');
+            const icon = document.getElementById('refreshIcon');
+            if (btn) {
+                btn.disabled = true;
+                btn.classList.add('opacity-50', 'cursor-not-allowed');
+                icon.classList.add('animate-spin', 'inline-block');
+            }
+            try {
+                const res = await fetchAuth('/api/providers/refresh', { method: 'POST' });
+                await loadProviders();
+                if (res && res.ok) {
+                    showToast("All providers refreshed");
+                } else {
+                    showToast("Refresh completed with warnings", 'warn');
+                }
+            } catch (e) {
+                showToast("Failed to refresh providers: " + e.message, 'error');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.classList.remove('opacity-50', 'cursor-not-allowed');
+                    icon.classList.remove('animate-spin');
+                }
+            }
+        }
+
+        // --- Selection & Batch Delete ---
+        const selectedProviderIds = new Set();
+
+        function toggleProviderSelection(e, id) {
+            e.stopPropagation();
+            if (e.target.checked) selectedProviderIds.add(id);
+            else selectedProviderIds.delete(id);
+            updateDeleteButtonState();
+        }
+
+        function selectAllProviders(checked) {
+            const tbody = document.getElementById('providerTableBody');
+            const boxes = tbody.querySelectorAll('input[type="checkbox"]');
+            boxes.forEach(b => {
+                b.checked = checked;
+                const idAttr = b.getAttribute('onclick');
+                // We won't parse onclick; instead, derive id from nearest row content
+            });
+            // Derive ids from current rows
+            selectedProviderIds.clear();
+            if (checked) {
+                const rows = tbody.querySelectorAll('tr');
+                rows.forEach(row => {
+                    const editInput = row.getAttribute('onclick');
+                    if (editInput) {
+                        const match = editInput.match(/openProviderEdit\((\d+),/);
+                        if (match) selectedProviderIds.add(parseInt(match[1], 10));
+                    }
+                });
+            }
+            updateDeleteButtonState();
+        }
+
+        function updateDeleteButtonState() {
+            const delBtn = document.getElementById('btnDeleteSelected');
+            delBtn.disabled = selectedProviderIds.size === 0;
+        }
+
+        async function deleteSelectedProviders() {
+            if (selectedProviderIds.size === 0) return;
+            const size = selectedProviderIds.size;
+            Logger.info("Batch delete initiated", { count: size, ids: Array.from(selectedProviderIds) });
+            openConfirmModal("Delete Selected", `Delete ${size} selected providers?`, async () => {
+                Logger.info("Batch delete confirmed");
+                const ids = Array.from(selectedProviderIds);
+                try {
+                    for (const id of ids) {
+                        Logger.info("Deleting provider", { id });
+                        const res = await fetchAuth(`/api/providers/${id}`, { method: 'DELETE' });
+                        if (!res.ok) {
+                            const data = await res.json().catch(() => ({}));
+                            Logger.error("Delete failed", { id, data });
+                            showToast(`Delete failed for ${id}: ${data.detail || res.status}`, 'error');
+                        } else {
+                            Logger.info("Deleted provider", { id });
+                        }
+                    }
+                    showToast("Selected providers deleted");
+                } catch (e) {
+                    Logger.error("Batch delete error", e);
+                    showToast("Batch delete error: " + e.message, 'error');
+                } finally {
+                    selectedProviderIds.clear();
+                    const selAll = document.getElementById('selectAllProviders');
+                    if (selAll) selAll.checked = false;
+                    await loadProviders();
+                }
+            });
+        }
+
+        async function testSavedProvider(id) {
+            // Locking / Debounce
+            if (testLocks.has(id)) {
+                Logger.warn(`Test for provider ${id} already in progress.`);
+                return;
+            }
+            testLocks.add(id);
+
+            const btn = document.getElementById(`btn-test-${id}`);
+            const icon = document.getElementById(`btn-icon-${id}`);
+            const originalContent = btn.innerHTML;
+            
+            Logger.info(`Initiating force check for provider ${id}...`);
+
+            try {
+                // UI Loading
+                btn.disabled = true;
+                btn.classList.add('cursor-not-allowed', 'opacity-75');
+                btn.innerHTML = '<span class="animate-spin inline-block">↻</span> Testing...';
+                
+                // Actual API Call
+                const start = performance.now();
+                const res = await fetchAuth(`/api/providers/${id}/test`, { method: 'POST' });
+                const data = await res.json();
+                const duration = (performance.now() - start).toFixed(0);
+
+                if (res.ok) {
+                    Logger.info(`Provider ${id} check SUCCESS (${duration}ms)`);
+                    showToast(`Provider ${id} is Alive (${duration}ms)`);
+                    await loadProviders(); 
+                } else {
+                    Logger.error(`Provider ${id} check FAILED (${duration}ms)`, data);
+                    showToast(`Connection Failed: ${data.detail}`, 'error');
+                    await loadProviders();
+                }
+            } catch (err) {
+                Logger.error(`Provider ${id} network error`, err);
+                showToast(`Network Error: ${err.message}`, 'error');
+                btn.innerHTML = '❌ Err';
+                setTimeout(() => btn.innerHTML = originalContent, 2000);
+            } finally {
+                testLocks.delete(id);
+            }
+        }
+
+        // --- Provider Edit Logic ---
+        const providerEditModal = document.getElementById('providerEditModal');
+        
+        function openProviderEdit(id, alias, platform, baseUrl, model) {
+            document.getElementById('editPId').value = id;
+            document.getElementById('editPAlias').value = alias;
+            document.getElementById('editPPlatform').value = platform;
+            document.getElementById('editPBaseUrl').value = baseUrl;
+            document.getElementById('editPModelName').value = model;
+            document.getElementById('editPApiKey').value = ''; // Clear key field
+            
+            // Reset Test Status in Modal
+            const btn = document.getElementById('btnEditTest');
+            btn.innerHTML = 'Test Connection';
+            btn.className = 'px-3 py-1 bg-gray-700 hover:bg-gray-600 text-white rounded text-xs flex items-center gap-2 transition-colors';
+            btn.disabled = false;
+            document.getElementById('editTestMessage').textContent = 'Click test to verify connection...';
+            document.getElementById('editTestMessage').className = 'text-xs mt-2 text-gray-500';
+
+            providerEditModal.classList.remove('hidden');
+        }
+
+        function closeProviderEditModal() {
+            providerEditModal.classList.add('hidden');
+        }
+
+        async function testEditConnection() {
+            const btn = document.getElementById('btnEditTest');
+            const msg = document.getElementById('editTestMessage');
+            
+            btn.disabled = true;
+            btn.innerHTML = '<span class="animate-spin inline-block w-3 h-3 border-2 border-white border-t-transparent rounded-full"></span> Testing...';
+            
+            try {
+                // We use the generic test endpoint, but with the data from the form
+                const payload = {
+                    platform: document.getElementById('editPPlatform').value,
+                    base_url: document.getElementById('editPBaseUrl').value,
+                    // If key is empty, we can't really test unless we fetch it or the user enters it.
+                    // But wait, the user might want to test the *existing* key + new settings.
+                    // If the key field is empty, we should probably use the saved ID test endpoint?
+                    // Let's keep it simple: if key is provided, use generic test. If empty, use saved ID test (but with overridden params? No, backend doesn't support that yet).
+                    // Actually, let's just ask user to enter key if they changed it. 
+                    // Or better: Use the Saved ID test endpoint if key is empty.
+                    api_key: document.getElementById('editPApiKey').value,
+                    model_name: document.getElementById('editPModelName').value
+                };
+
+                let res;
+                if (!payload.api_key) {
+                    // Use saved ID test logic
+                    const id = document.getElementById('editPId').value;
+                    res = await fetch(`/api/providers/${id}/test`, { method: 'POST' });
+                } else {
+                    // Use manual test logic
+                    res = await fetch('/api/providers/test', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                }
+
+                const data = await res.json();
+                
+                if (res.ok) {
+                    btn.innerHTML = '✅ Success';
+                    btn.className = 'px-3 py-1 bg-green-900 text-green-200 rounded text-xs flex items-center gap-2';
+                    msg.textContent = 'Connection verified successfully.';
+                    msg.className = 'text-xs mt-2 text-green-400';
+                } else {
+                    btn.innerHTML = '❌ Failed';
+                    btn.className = 'px-3 py-1 bg-red-900 text-red-200 rounded text-xs flex items-center gap-2';
+                    msg.textContent = data.detail;
+                    msg.className = 'text-xs mt-2 text-red-400';
+                    btn.disabled = false;
+                }
+            } catch (err) {
+                btn.innerHTML = '❌ Error';
+                msg.textContent = err.message;
+                btn.disabled = false;
+            }
+        }
+
+        document.getElementById('editProviderForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('editPId').value;
+            const payload = {
+                alias_name: document.getElementById('editPAlias').value,
+                platform: document.getElementById('editPPlatform').value,
+                base_url: document.getElementById('editPBaseUrl').value,
+                api_key: document.getElementById('editPApiKey').value,
+                real_model_name: document.getElementById('editPModelName').value
+            };
+            
+            // If api_key is empty, the backend will preserve the existing key.
+            // We send the empty string as is.
+            
+            try {
+                const res = await fetchAuth(`/api/providers/${id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (res.ok) {
+                    closeProviderEditModal();
+                    loadProviders();
+                    // Update the test button status in the main table if needed
+                    testSavedProvider(id); 
+                } else {
+                    const err = await res.json();
+                    alert("Error: " + err.detail);
+                }
+            } catch (err) {
+                alert("Error: " + err.message);
+            }
+        });
+
+        async function deleteProvider() {
+            const id = document.getElementById('editPId').value;
+            Logger.info("Delete provider initiated", { id });
+            openConfirmModal("Delete Provider", "Are you sure you want to delete this provider?", async () => {
+                Logger.info("Delete provider confirmed", { id });
+                try {
+                    const res = await fetchAuth(`/api/providers/${id}`, { method: 'DELETE' });
+                    if (res.ok) {
+                        Logger.info("Provider deleted", { id });
+                        closeProviderEditModal();
+                        loadProviders();
+                        showToast("Provider deleted");
+                    } else {
+                        const data = await res.json().catch(() => ({}));
+                        Logger.error("Delete provider failed", data);
+                        showToast("Failed to delete", 'error');
+                    }
+                } catch (err) {
+                    Logger.error("Delete provider error", err);
+                    showToast("Error: " + err.message, 'error');
+                }
+            });
+        }
+
+        // --- Keys Logic ---
+        const keyModal = document.getElementById('keyModal');
+        const keyForm = document.getElementById('keyForm');
+
+        function generateKey() {
+            document.getElementById('keyNameInput').value = '';
+            keyModal.classList.remove('hidden');
+        }
+
+        function closeKeyModal() {
+            keyModal.classList.add('hidden');
+        }
+
+        keyForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const nameInput = document.getElementById('keyNameInput');
+            const btn = keyForm.querySelector('button[type="submit"]');
+            const originalText = btn.innerHTML;
+            
+            if (!nameInput.value) return;
+
+            btn.disabled = true;
+            btn.innerHTML = '<span class="animate-spin inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full"></span> Creating...';
+
+            try {
+                const res = await fetchAuth('/api/keys', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: nameInput.value })
+                });
+
+                if (!res.ok) throw new Error("Failed");
+                
+                await loadKeys();
+                closeKeyModal();
+                showToast("Key generated successfully!");
+            } catch (err) {
+                showToast("Error creating key", 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = originalText;
+            }
+        });
+
+        // --- API Usage Logic ---
+        const apiUsageModal = document.getElementById('apiUsageModal');
+
+        function openApiUsageModal(keyString) {
+            document.getElementById('usageKey').textContent = keyString;
+            
+            const origin = window.location.origin;
+            document.getElementById('usageEndpoint').textContent = `${origin}/v1/chat/completions`;
+
+            const curlText = `curl ${origin}/v1/chat/completions \\
+  -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer ${keyString}" \\
+  -d '{
+    "model": "YOUR_MODEL_ALIAS",
+    "messages": [{"role": "user", "content": "Hello!"}]
+  }'`;
+            document.getElementById('usageCurl').textContent = curlText;
+
+            apiUsageModal.classList.remove('hidden');
+        }
+
+        function closeApiUsageModal() {
+            apiUsageModal.classList.add('hidden');
+        }
+
+        function copyUsageCurl() {
+            const text = document.getElementById('usageCurl').textContent;
+            copyToClipboard(text);
+        }
+
+        async function loadKeys() {
+            try {
+                const res = await fetchAuth('/api/keys');
+                const keys = await res.json();
+                const tbody = document.getElementById('keysTableBody');
+                tbody.innerHTML = '';
+
+                keys.forEach(k => {
+                    const row = `
+                        <tr class="hover:bg-gray-800 transition-colors">
+                            <td class="px-6 py-4 font-medium text-white">${k.name}</td>
+                            <td class="px-6 py-4">
+                                <button onclick="openApiUsageModal('${k.key_string}')" 
+                                    class="font-mono text-xs bg-gray-900 px-2 py-1 rounded text-blue-300 hover:text-blue-200 hover:bg-gray-700 transition-colors text-left">
+                                    ${k.key_string.substring(0, 20)}...
+                                    <span class="ml-2 text-gray-500 text-[10px]">(Click for Usage)</span>
+                                </button>
+                            </td>
+                            <td class="px-6 py-4">
+                                ${k.is_active ? '<span class="text-green-400">● Active</span>' : '<span class="text-red-400">● Inactive</span>'}
+                            </td>
+                            <td class="px-6 py-4 flex space-x-2">
+                                <button class="text-gray-400 hover:text-white" title="Copy Key" onclick="copyToClipboard('${k.key_string}')">📋</button>
+                                <button class="text-red-400 hover:text-red-300" title="Revoke" onclick="openDeleteKeyModal(${k.id})">🗑️</button>
+                            </td>
+                        </tr>
+                    `;
+                    tbody.innerHTML += row;
+                });
+
+                if (keys.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="4" class="px-6 py-4 text-center text-gray-500">No local keys generated yet.</td></tr>';
+                    // Auto-create default key if none exist (Robustness Requirement)
+                    ensureDefaultKey();
+                }
+            } catch (err) {
+                console.error("Failed to load keys", err);
+                showToast("Failed to load keys", 'error');
+            }
+        }
+
+        async function ensureDefaultKey() {
+            // Check if we already tried to create one to avoid loop
+            if (sessionStorage.getItem('defaultKeyCreated')) return;
+            
+            try {
+                showToast("Creating default key...", 'success');
+                await fetchAuth('/api/keys', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: "Default Key" })
+                });
+                sessionStorage.setItem('defaultKeyCreated', 'true');
+                loadKeys();
+                showToast("Default key created automatically", 'success');
+            } catch (e) {
+                console.error("Auto-create failed", e);
+            }
+        }
+
+        function copyToClipboard(text) {
+            navigator.clipboard.writeText(text).then(() => {
+                showToast("Copied to clipboard!");
+            });
+        }
+        
+        // --- Delete Key Logic ---
+        const deleteKeyModal = document.getElementById('deleteKeyModal');
+        
+        function openDeleteKeyModal(id) {
+            Logger.info("Open delete key modal", { id });
+            document.getElementById('deleteKeyId').value = id;
+            deleteKeyModal.classList.remove('hidden');
+        }
+        
+        function closeDeleteKeyModal() {
+            deleteKeyModal.classList.add('hidden');
+        }
+        
+        async function confirmDeleteKey() {
+            const id = document.getElementById('deleteKeyId').value;
+            Logger.info("Delete key confirmed", { id });
+            try {
+                const res = await fetchAuth(`/api/keys/${id}`, { method: 'DELETE' });
+                if (res.ok) {
+                    Logger.info("Key deleted", { id });
+                    closeDeleteKeyModal();
+                    loadKeys();
+                } else {
+                    Logger.error("Failed to delete key", { id, status: res.status });
+                    alert("Failed to delete key");
+                }
+            } catch (err) {
+                Logger.error("Delete key error", err);
+                alert("Error: " + err.message);
+            }
+        }
+        let _confirmCallback = null;
+        function openConfirmModal(title, message, onConfirm) {
+            Logger.info("Show confirmation dialog", { title, message });
+            document.getElementById('confirmTitle').textContent = title || 'Confirm Action';
+            document.getElementById('confirmMessage').textContent = message || 'Are you sure?';
+            _confirmCallback = onConfirm;
+            document.getElementById('confirmModal').classList.remove('hidden');
+        }
+        function closeConfirmModal() {
+            document.getElementById('confirmModal').classList.add('hidden');
+            _confirmCallback = null;
+        }
+        document.getElementById('confirmOkBtn').addEventListener('click', async () => {
+            if (_confirmCallback) {
+                const cb = _confirmCallback;
+                _confirmCallback = null;
+                document.getElementById('confirmModal').classList.add('hidden');
+                try {
+                    await cb();
+                } catch (e) {
+                    Logger.error("Confirm callback error", e);
+                }
+            } else {
+                closeConfirmModal();
+            }
+        });
+    </script>
+</body>
+</html>
